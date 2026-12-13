@@ -1,0 +1,8 @@
+{
+  "name": "Servicio Social",
+  "description": "Portal móvil de Servicio Social para alumnos de CECyTEC Barroterán con modo offline, carga de evidencias, seguimiento de 480 horas y alertas push.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Servicio Social CECyTEC - Portal de Alumnos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --cecyte-green: #008751;
+      --cecyte-green-dark: #00663d;
+      --cecyte-green-light: #ecfdf5;
+      --cecyte-gold: #d97706;
+      --cecyte-surface: #f4f6f9;
+      --cecyte-text: #1f2937;
+    }
+    body {
+      font-family: 'Open Sans', sans-serif;
+      background-color: var(--cecyte-surface);
+      color: var(--cecyte-text);
+      margin: 0;
+      padding: 0;
+      -webkit-font-smoothing: antialiased;
+    }
+    .oswald-title { font-family: 'Oswald', sans-serif; }
+    .cecyte-header {
+      background-color: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 3px solid var(--cecyte-green);
+    }
+    .btn-cecyte {
+      background-color: var(--cecyte-green);
+      color: #ffffff;
+      transition: background-color 0.2s ease, transform 0.1s ease;
+    }
+    .btn-cecyte:hover:not(:disabled) { background-color: var(--cecyte-green-dark); }
+    .btn-cecyte:active:not(:disabled) { transform: scale(0.985); }
+    .btn-cecyte:disabled { opacity: 0.65; cursor: not-allowed; }
+    .post-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      border-left-width: 4px;
+    }
+    .card-aprobada { border-left-color: #059669; }
+    .card-rechazada { border-left-color: #dc2626; }
+    .card-pendiente { border-left-color: #d97706; }
+    .status-pendiente { background-color: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+    .status-aprobada { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .status-rechazada { background-color: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .toast-enter { animation: slideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1); }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ENCABEZADO INSTITUCIONAL -->
+  <header class="cecyte-header sticky top-0 z-50 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-[#008751] text-white flex items-center justify-center font-bold oswald-title text-xl shadow">
+          SS
+        </div>
+        <div>
+          <h1 class="oswald-title text-xl font-bold tracking-wide text-gray-900 uppercase leading-none">
+            CECyTEC Barroterán
+          </h1>
+          <p class="text-xs text-[#008751] font-semibold">Portal de Servicio Social • Alumnos</p>
+        </div>
+      </div>
+      <div id="userHeaderInfo" class="hidden flex items-center gap-2 sm:gap-3">
+        <button onclick="cargarInterfazAlumno()" title="Actualizar horas" class="text-xs bg-emerald-50 text-[#008751] hover:bg-emerald-100 border border-emerald-200 px-2.5 py-1.5 rounded-lg font-bold transition">
+          ↻ Actualizar
+        </button>
+        <div id="headerAvatarContainer"></div>
+        <div class="hidden sm:block text-right">
+          <p id="headerName" class="text-xs font-bold text-gray-800"></p>
+          <p id="headerGroup" class="text-[11px] text-gray-500"></p>
+        </div>
+        <button onclick="cerrarSesion()" class="text-xs bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 px-3 py-1.5 rounded-lg font-semibold transition">
+          Salir
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+    <!-- VISTA 1: ACCESO (2 OPCIONES: INICIAR SESIÓN O CREAR CUENTA) -->
+    <section id="authSection" class="max-w-lg mx-auto bg-white rounded-2xl shadow-md border border-gray-200 overflow-hidden mt-4">
+      <div class="bg-[#008751] px-6 py-5 text-white">
+        <h2 class="oswald-title text-2xl font-bold uppercase tracking-wide">Portal de Alumnos</h2>
+        <p class="text-xs text-emerald-100 mt-1">Inicia sesión si ya tienes cuenta o regístrate por primera vez.</p>
+      </div>
+
+      <!-- SELECTOR DE 2 PESTAÑAS -->
+      <div class="grid grid-cols-2 border-b border-gray-200 bg-gray-50">
+        <button type="button" id="tabIniciarSesion" onclick="cambiarModoAcceso('login')"
+          class="py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-[#008751] text-[#008751] bg-white transition">
+          Iniciar Sesión
+        </button>
+        <button type="button" id="tabCrearCuenta" onclick="cambiarModoAcceso('registro')"
+          class="py-3 text-xs font-bold uppercase tracking-wider border-b-2 border-transparent text-gray-500 hover:text-gray-700 transition">
+          Crear Cuenta
+        </button>
+      </div>
+
+      <!-- FORMULARIO A: INICIAR SESIÓN -->
+      <form id="loginForm" class="p-6 space-y-4">
+        <div id="avisoNoRegistrado" class="hidden bg-amber-50 border border-amber-300 text-amber-900 p-3 rounded-xl text-xs">
+          <strong>⚠️ Cuenta no encontrada:</strong> No estás registrado todavía. Completa tus datos abajo para crear tu cuenta.
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo Electrónico Registrado</label>
+          <input type="email" id="loginCorreo" required placeholder="alumno@ejemplo.com"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nombre(s) (Opcional para verificar)</label>
+          <input type="text" id="loginNombre" placeholder="Ej. David"
+            class="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 text-sm">
+        </div>
+
+        <button type="submit" id="btnLogin" class="w-full btn-cecyte font-bold py-2.5 rounded-lg text-sm uppercase tracking-wider shadow">
+          Iniciar Sesión
+        </button>
+
+        <p class="text-center text-xs text-gray-500 pt-1">
+          ¿Aún no tienes cuenta?
+          <button type="button" onclick="cambiarModoAcceso('registro')" class="text-[#008751] font-bold hover:underline">
+            Crear cuenta aquí
+          </button>
+        </p>
+      </form>
+
+      <!-- FORMULARIO B: CREAR CUENTA -->
+      <form id="registroForm" class="hidden p-6 space-y-4">
+        <div id="avisoRedirigido" class="hidden bg-amber-50 border-l-4 border-amber-500 text-amber-900 p-3 rounded-lg text-xs">
+          <strong>No encontramos tu cuenta en el sistema.</strong> Llena tus datos escolares para registrarte.
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Nombre(s)</label>
+          <input type="text" id="regNombre" required placeholder="Ej. David"
+            class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm">
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Apellido Paterno</label>
+            <input type="text" id="regApellidoPaterno" required placeholder="Ej. Palacios"
+              class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Apellido Materno</label>
+            <input type="text" id="regApellidoMaterno" required placeholder="Ej. Gonzalez"
+              class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm">
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Semestre (Grado)</label>
+            <select id="regGrado" required class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm bg-white">
+              <option value="">Selecciona...</option>
+              <option value="4">4° Semestre</option>
+              <option value="5">5° Semestre</option>
+              <option value="6">6° Semestre</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Sección</label>
+            <select id="regSeccion" required class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm bg-white">
+              <option value="">Selecciona...</option>
+              <option value="A">Sección A</option>
+              <option value="B">Sección B</option>
+              <option value="C">Sección C</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Correo Electrónico</label>
+          <input type="email" id="regCorreo" required placeholder="alumno@ejemplo.com"
+            class="w-full px-3.5 py-2 rounded-lg border border-gray-300 text-sm">
+        </div>
+
+        <button type="submit" id="btnRegistro" class="w-full btn-cecyte font-bold py-2.5 rounded-lg text-sm uppercase tracking-wider shadow">
+          Registrarme y Entrar
+        </button>
+
+        <p class="text-center text-xs text-gray-500 pt-1">
+          ¿Ya tienes una cuenta registrada?
+          <button type="button" onclick="cambiarModoAcceso('login')" class="text-[#008751] font-bold hover:underline">
+            Inicia sesión aquí
+          </button>
+        </p>
+      </form>
+    </section>
+
+    <!-- VISTA 2: PANEL DEL ALUMNO -->
+    <section id="dashboardSection" class="hidden space-y-6">
+
+      <!-- TARJETA DE CONTADOR DE HORAS (META 480 HRS) -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-100 pb-4">
+          <div class="flex items-center gap-3">
+            <div id="dashAvatarContainer"></div>
+            <div>
+              <h2 id="dashNombre" class="oswald-title text-xl font-bold text-gray-900 uppercase"></h2>
+              <p id="dashDetalle" class="text-xs text-gray-600 font-semibold"></p>
+              <p id="dashCorreo" class="text-xs text-gray-400"></p>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2 text-center">
+              <span class="block text-[11px] font-bold text-emerald-800 uppercase">Horas Cumplidas</span>
+              <span id="horasCumplidas" class="oswald-title text-2xl font-bold text-[#008751]">0</span>
+              <span class="text-xs text-emerald-700">/ 480</span>
+            </div>
+            <div class="bg-amber-50 border border-amber-200 rounded-xl px-4 py-2 text-center">
+              <span class="block text-[11px] font-bold text-amber-800 uppercase">Horas Faltantes</span>
+              <span id="horasFaltantes" class="oswald-title text-2xl font-bold text-[#d97706]">480</span>
+              <span class="text-xs text-amber-700">hrs</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Barra de Progreso -->
+        <div class="mt-4">
+          <div class="flex justify-between text-xs font-semibold text-gray-600 mb-1">
+            <span>Progreso de Servicio Social</span>
+            <span id="porcentajeTexto">0% completado</span>
+          </div>
+          <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+            <div id="barraProgreso" class="bg-[#008751] h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AVISOS DE EVIDENCIAS RECHAZADAS -->
+      <div id="alertasRechazoContainer" class="hidden space-y-3"></div>
+
+      <!-- GRID: FORMULARIO SUBIR EVIDENCIA + HISTORIAL PERSONAL -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- COLUMNA IZQUIERDA: PUBLICAR EVIDENCIA -->
+        <div class="lg:col-span-1">
+          <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sticky top-20">
+            <h3 class="oswald-title text-lg font-bold text-gray-900 uppercase border-b border-gray-100 pb-2 mb-4">
+              Subir Nueva Evidencia
+            </h3>
+            <form id="evidenciaForm" class="space-y-3.5">
+              <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Fecha de la actividad</label>
+                <input type="date" id="fechaEvidencia" required
+                  class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm">
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Fotografía de Evidencia</label>
+                <input type="file" id="fotoEvidencia" accept="image/*" required
+                  class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-[#008751] hover:file:bg-emerald-100 cursor-pointer border border-gray-300 rounded-lg p-1.5">
+                <p class="text-[11px] text-gray-400 mt-1">Se optimizará automáticamente para subir rápido y ahorrar espacio.</p>
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-gray-700 uppercase mb-1">Descripción breve (Opcional)</label>
+                <textarea id="descripcionEvidencia" rows="2" placeholder="Ej. Apoyo en biblioteca y organización de archivo..."
+                  class="w-full px-3 py-2 rounded-lg border border-gray-300 text-sm"></textarea>
+              </div>
+              <button type="submit" id="btnSubirEvidencia" class="w-full btn-cecyte font-bold py-2.5 rounded-lg text-xs uppercase tracking-wider shadow">
+                Publicar Evidencia
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- COLUMNA DERECHA: MIS EVIDENCIAS PUBLICADAS -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="oswald-title text-lg font-bold text-gray-900 uppercase">
+              Mis Evidencias Publicadas
+            </h3>
+            <span id="contadorEvidencias" class="text-xs font-semibold bg-gray-200 text-gray-700 px-2.5 py-1 rounded-full">0 registros</span>
+          </div>
+          <div id="listaEvidencias" class="space-y-4"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- TOAST NOTIFICACIÓN -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-gray-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-lg toast-enter"></div>
+
+  <script>
+    // =========================================================================
+    // CREDENCIALES CONFIGURADAS (JSONBIN.IO + IMGBB)
+    // =========================================================================
+    const JSONBIN_BIN_ID = "6b1b3b9f9ae09061bba66e99";
+    const JSONBIN_MASTER_KEY = "$2a$10$.kiSy/aOwa6fZgD9nrPK6OHghlyACJSNMWn3MOnvRWsjfDH9NjCHq";
+    const JSONBIN_URL = `https://api.jsonbin.io/v3/b/${JSONBIN_BIN_ID}`;
+    const IMGBB_API_KEY = "ddd0376df73e963442126debc3c5e45a";
+
+    const STORAGE_KEY_ALUMNO = "cecyte_ss_alumno_activo_id";
+    const META_HORAS = 480;
+    let alumnoActual = null;
+
+    document.getElementById('fechaEvidencia').valueAsDate = new Date();
+
+    function obtenerIniciales(nombre, apPat) {
+      const i1 = (nombre || '').trim().charAt(0).toUpperCase();
+      const i2 = (apPat || '').trim().charAt(0).toUpperCase();
+      return (i1 + i2) || 'AL';
+    }
+
+    function renderAvatarHTML(al, sizeClasses = "w-9 h-9 text-xs") {
+      if (al.fotoPerfil && al.fotoPerfil.startsWith('http')) {
+        return `<img src="${al.fotoPerfil}" alt="Perfil" class="${sizeClasses} rounded-full object-cover border-2 border-[#008751] shrink-0">`;
+      }
+      const iniciales = obtenerIniciales(al.nombre, al.apellidoPaterno);
+      return `<div class="${sizeClasses} rounded-full bg-emerald-100 text-[#008751] border-2 border-[#008751] font-bold flex items-center justify-center shrink-0 uppercase">${iniciales}</div>`;
+    }
+
+    function mostrarToast(mensaje) {
+      const toast = document.getElementById('toast');
+      toast.textContent = mensaje;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    function cambiarModoAcceso(modo, mostrarAvisoRedireccion = false) {
+      const tabLogin = document.getElementById('tabIniciarSesion');
+      const tabRegistro = document.getElementById('tabCrearCuenta');
+      const formLogin = document.getElementById('loginForm');
+      const formRegistro = document.getElementById('registroForm');
+      const avisoRed = document.getElementById('avisoRedirigido');
+
+      if (modo === 'login') {
+        tabLogin.classList.add('border-[#008751]', 'text-[#008751]', 'bg-white');
+        tabLogin.classList.remove('border-transparent', 'text-gray-500');
+        tabRegistro.classList.remove('border-[#008751]', 'text-[#008751]', 'bg-white');
+        tabRegistro.classList.add('border-transparent', 'text-gray-500');
+
+        formLogin.classList.remove('hidden');
+        formRegistro.classList.add('hidden');
+        avisoRed.classList.add('hidden');
+      } else {
+        tabRegistro.classList.add('border-[#008751]', 'text-[#008751]', 'bg-white');
+        tabRegistro.classList.remove('border-transparent', 'text-gray-500');
+        tabLogin.classList.remove('border-[#008751]', 'text-[#008751]', 'bg-white');
+        tabLogin.classList.add('border-transparent', 'text-gray-500');
+
+        formRegistro.classList.remove('hidden');
+        formLogin.classList.add('hidden');
+
+        if (mostrarAvisoRedireccion) {
+          avisoRed.classList.remove('hidden');
+        } else {
+          avisoRed.classList.add('hidden');
+        }
+      }
+    }
+
+    // COMPRESIÓN DE IMAGEN ANTES DE IMGBB
+    function comprimirImagen(file, maxDimension = 1280, calidad = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxDimension || height > maxDimension) {
+              if (width > height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            canvas.toBlob(
+              (blob) => {
+                if (!blob) {
+                  reject(new Error('No se pudo comprimir la imagen.'));
+                  return;
+                }
+                const nombreLimpio = (file.name || 'evidencia').replace(/\.[^/.]+$/, '') + '.jpg';
+                const archivoComprimido = new File([blob], nombreLimpio, {
+                  type: 'image/jpeg',
+                  lastModified: Date.now()
+                });
+                resolve(archivoComprimido);
+              },
+              'image/jpeg',
+              calidad
+            );
+          };
+          img.onerror = () => reject(new Error('Archivo de imagen no válido.'));
+          img.src = event.target.result;
+        };
+        reader.onerror = () => reject(new Error('Error al leer el archivo local.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function subirFotoImgBB(file) {
+      const archivoOptimizado = await comprimirImagen(file, 1280, 0.75);
+      const formData = new FormData();
+      formData.append('image', archivoOptimizado);
+      const res = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error('Error al subir imagen a ImgBB');
+      }
+      return data.data.url;
+    }
+
+    // =========================================================================
+    // LECTURA Y GUARDADO CON COMPRESIÓN LZ-STRING EN JSONBIN.IO (OPCIÓN 3)
+    // =========================================================================
+    function expandirFotoURL(f) {
+      if (!f) return "";
+      return f.startsWith('http') ? f : `https://i.ibb.co/${f}`;
+    }
+
+    function acortarFotoURL(url) {
+      if (!url) return "";
+      return url.replace(/^https:\/\/i\.ibb\.co\//i, '');
+    }
+
+    async function obtenerDBNube() {
+      const res = await fetch(`${JSONBIN_URL}/latest`, {
+        method: 'GET',
+        headers: { 'X-Master-Key': JSONBIN_MASTER_KEY }
+      });
+      if (!res.ok) throw new Error('Error al leer JSONbin: ' + res.status);
+      const data = await res.json();
+      const record = data.record || {};
+
+      // Si viene comprimido con LZ-String ("z")
+      if (typeof record.z === 'string' && record.z.length > 0) {
+        const jsonDescomprimido = LZString.decompressFromUTF16(record.z);
+        if (!jsonDescomprimido) return { alumnos: {}, evidencias: [] };
+        const compacto = JSON.parse(jsonDescomprimido);
+
+        const alumnos = {};
+        if (compacto.a && typeof compacto.a === 'object') {
+          for (const [id, arr] of Object.entries(compacto.a)) {
+            alumnos[id] = {
+              id,
+              nombre: arr[0] || '',
+              apellidoPaterno: arr[1] || '',
+              apellidoMaterno: arr[2] || '',
+              nombreCompleto: `${arr[0] || ''} ${arr[1] || ''} ${arr[2] || ''}`.trim(),
+              grado: arr[3] || '',
+              seccion: arr[4] || '',
+              correo: arr[5] || '',
+              fotoPerfil: expandirFotoURL(arr[6] || '')
+            };
+          }
+        }
+
+        const estadosMap = ['pendiente', 'aprobada', 'rechazada'];
+        const evidencias = Array.isArray(compacto.e) ? compacto.e.map(arr => ({
+          id: arr[0],
+          alumnoId: arr[1],
+          fecha: arr[2],
+          descripcion: arr[3] || '',
+          foto: expandirFotoURL(arr[4] || ''),
+          estado: estadosMap[arr[5]] || 'pendiente',
+          horasAsignadas: Number(arr[6] || 0),
+          observaciones: arr[7] || '',
+          evaluadoPor: arr[8] || '',
+          timestamp: Number(arr[9] || 0)
+        })) : [];
+
+        return { alumnos, evidencias };
+      }
+
+      // Compatibilidad con formato anterior sin comprimir
+      return {
+        alumnos: record.alumnos && typeof record.alumnos === 'object' ? record.alumnos : {},
+        evidencias: Array.isArray(record.evidencias) ? record.evidencias : []
+      };
+    }
+
+    async function guardarDBNube(db) {
+      const a = {};
+      for (const [id, al] of Object.entries(db.alumnos || {})) {
+        a[id] = [
+          al.nombre || '',
+          al.apellidoPaterno || '',
+          al.apellidoMaterno || '',
+          al.grado || '',
+          al.seccion || '',
+          al.correo || '',
+          acortarFotoURL(al.fotoPerfil || '')
+        ];
+      }
+
+      const estadoIdx = { pendiente: 0, aprobada: 1, rechazada: 2 };
+      const e = (db.evidencias || []).map(ev => [
+        ev.id,
+        ev.alumnoId,
+        ev.fecha,
+        ev.descripcion || '',
+        acortarFotoURL(ev.foto || ''),
+        estadoIdx[ev.estado] ?? 0,
+        Number(ev.horasAsignadas || 0),
+        ev.observaciones || '',
+        ev.evaluadoPor || '',
+        Number(ev.timestamp || Date.now())
+      ]);
+
+      const comprimido = LZString.compressToUTF16(JSON.stringify({ a, e }));
+
+      const res = await fetch(JSONBIN_URL, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Master-Key': JSONBIN_MASTER_KEY
+        },
+        body: JSON.stringify({ z: comprimido })
+      });
+      if (!res.ok) throw new Error('Error al guardar en JSONbin: ' + res.status);
+      return await res.json();
+    }
+
+    // OPCIÓN 1: INICIAR SESIÓN
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnLogin');
+      btn.disabled = true;
+      btn.textContent = 'Buscando tu cuenta...';
+
+      try {
+        const correoIngresado = document.getElementById('loginCorreo').value.trim().toLowerCase();
+        const nombreIngresado = document.getElementById('loginNombre').value.trim();
+
+        const db = await obtenerDBNube();
+        const listaAlumnos = Object.values(db.alumnos);
+
+        const alumnoEncontrado = listaAlumnos.find(
+          al => al.correo && al.correo.trim().toLowerCase() === correoIngresado
+        );
+
+        if (!alumnoEncontrado) {
+          document.getElementById('regCorreo').value = correoIngresado;
+          if (nombreIngresado) {
+            document.getElementById('regNombre').value = nombreIngresado;
+          }
+          cambiarModoAcceso('registro', true);
+          mostrarToast('⚠️ Usuario no registrado. Por favor crea tu cuenta.');
+          return;
+        }
+
+        alumnoActual = alumnoEncontrado;
+        localStorage.setItem(STORAGE_KEY_ALUMNO, alumnoActual.id);
+        await cargarInterfazAlumno(db);
+        mostrarToast(`Bienvenido(a) de nuevo, ${alumnoActual.nombreCompleto}`);
+      } catch (err) {
+        console.error(err);
+        mostrarToast('❌ Error al verificar la cuenta. Revisa tu conexión.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Iniciar Sesión';
+      }
+    });
+
+    // OPCIÓN 2: CREAR CUENTA NUEVA
+    document.getElementById('registroForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnRegistro');
+      btn.disabled = true;
+      btn.textContent = 'Creando tu cuenta...';
+
+      try {
+        const nombre = document.getElementById('regNombre').value.trim();
+        const apPat = document.getElementById('regApellidoPaterno').value.trim();
+        const apMat = document.getElementById('regApellidoMaterno').value.trim();
+        const grado = document.getElementById('regGrado').value;
+        const seccion = document.getElementById('regSeccion').value;
+        const correo = document.getElementById('regCorreo').value.trim().toLowerCase();
+
+        const db = await obtenerDBNube();
+        const yaExiste = Object.values(db.alumnos).find(
+          al => al.correo && al.correo.trim().toLowerCase() === correo
+        );
+
+        if (yaExiste) {
+          mostrarToast('ℹ️ Este correo ya tiene una cuenta. Iniciando sesión...');
+          alumnoActual = yaExiste;
+          localStorage.setItem(STORAGE_KEY_ALUMNO, alumnoActual.id);
+          await cargarInterfazAlumno(db);
+          return;
+        }
+
+        const nombreCompleto = `${nombre} ${apPat} ${apMat}`;
+        const alumnoId = 'al_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+
+        db.alumnos[alumnoId] = {
+          id: alumnoId,
+          nombre,
+          apellidoPaterno: apPat,
+          apellidoMaterno: apMat,
+          nombreCompleto,
+          grado,
+          seccion,
+          correo,
+          fotoPerfil: ""
+        };
+        await guardarDBNube(db);
+
+        alumnoActual = db.alumnos[alumnoId];
+        localStorage.setItem(STORAGE_KEY_ALUMNO, alumnoId);
+        await cargarInterfazAlumno(db);
+        mostrarToast(`✓ Cuenta creada con éxito. Bienvenido(a), ${nombreCompleto}`);
+      } catch (err) {
+        console.error(err);
+        mostrarToast('❌ Error al crear la cuenta. Intenta de nuevo.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Registrarme y Entrar';
+      }
+    });
+
+    function cerrarSesion() {
+      localStorage.removeItem(STORAGE_KEY_ALUMNO);
+      alumnoActual = null;
+      document.getElementById('dashboardSection').classList.add('hidden');
+      document.getElementById('userHeaderInfo').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      cambiarModoAcceso('login');
+      mostrarToast('Sesión cerrada.');
+    }
+
+    async function cargarInterfazAlumno(dbPrecargada = null) {
+      try {
+        const db = dbPrecargada || await obtenerDBNube();
+        if (!alumnoActual || !db.alumnos[alumnoActual.id]) {
+          localStorage.removeItem(STORAGE_KEY_ALUMNO);
+          alumnoActual = null;
+          return;
+        }
+        alumnoActual = db.alumnos[alumnoActual.id];
+
+        document.getElementById('authSection').classList.add('hidden');
+        document.getElementById('dashboardSection').classList.remove('hidden');
+        document.getElementById('userHeaderInfo').classList.remove('hidden');
+
+        document.getElementById('headerAvatarContainer').innerHTML = renderAvatarHTML(alumnoActual, "w-9 h-9 text-xs");
+        document.getElementById('headerName').textContent = alumnoActual.nombreCompleto;
+        document.getElementById('headerGroup').textContent = `${alumnoActual.grado}° Semestre • Sección ${alumnoActual.seccion}`;
+
+        document.getElementById('dashAvatarContainer').innerHTML = renderAvatarHTML(alumnoActual, "w-14 h-14 text-lg");
+        document.getElementById('dashNombre').textContent = alumnoActual.nombreCompleto;
+        document.getElementById('dashDetalle').textContent = `${alumnoActual.grado}° Semestre — Sección "${alumnoActual.seccion}"`;
+        document.getElementById('dashCorreo').textContent = alumnoActual.correo;
+
+        renderizarEvidenciasYHoras(db);
+      } catch (err) {
+        mostrarToast('⚠️ No se pudieron sincronizar los datos desde la nube.');
+      }
+    }
+
+    function renderizarEvidenciasYHoras(db) {
+      const misEvidencias = db.evidencias
+        .filter(ev => ev.alumnoId === alumnoActual.id)
+        .sort((a, b) => b.timestamp - a.timestamp);
+
+      const horasTotales = misEvidencias
+        .filter(ev => ev.estado === 'aprobada')
+        .reduce((acc, ev) => acc + Number(ev.horasAsignadas || 0), 0);
+
+      const horasFaltantes = Math.max(0, META_HORAS - horasTotales);
+      const porcentaje = Math.min(100, Math.round((horasTotales / META_HORAS) * 100));
+
+      document.getElementById('horasCumplidas').textContent = horasTotales;
+      document.getElementById('horasFaltantes').textContent = horasFaltantes;
+      document.getElementById('porcentajeTexto').textContent = `${porcentaje}% completado`;
+      document.getElementById('barraProgreso').style.width = `${porcentaje}%`;
+      document.getElementById('contadorEvidencias').textContent = `${misEvidencias.length} registros`;
+
+      const rechazadas = misEvidencias.filter(ev => ev.estado === 'rechazada');
+      const alertasContainer = document.getElementById('alertasRechazoContainer');
+      if (rechazadas.length > 0) {
+        alertasContainer.classList.remove('hidden');
+        alertasContainer.innerHTML = rechazadas.map(r => `
+          <div class="bg-red-50 border-l-4 border-red-600 p-4 rounded-xl shadow-sm">
+            <p class="text-xs font-bold text-red-800 uppercase">⚠️ Evidencia del ${r.fecha} marcada como NO VÁLIDA</p>
+            <p class="text-sm text-red-700 mt-1"><strong>Motivo del asesor:</strong> ${r.observaciones || 'La fotografía no cumple con los requisitos.'}</p>
+            <p class="text-xs text-red-600 mt-1">Por favor sube una nueva fotografía válida en el formulario.</p>
+          </div>
+        `).join('');
+      } else {
+        alertasContainer.classList.add('hidden');
+        alertasContainer.innerHTML = '';
+      }
+
+      const lista = document.getElementById('listaEvidencias');
+      if (misEvidencias.length === 0) {
+        lista.innerHTML = `
+          <div class="bg-white rounded-2xl border border-dashed border-gray-300 p-8 text-center">
+            <p class="text-sm font-semibold text-gray-500">Aún no has subido ninguna evidencia de servicio social.</p>
+            <p class="text-xs text-gray-400 mt-1">Usa el formulario de la izquierda para publicar tu primera foto con la fecha del día.</p>
+          </div>
+        `;
+        return;
+      }
+
+      lista.innerHTML = misEvidencias.map(ev => {
+        let cardClass = 'card-pendiente';
+        let badgeClass = 'status-pendiente';
+        let estadoTexto = 'Pendiente de revisión';
+
+        if (ev.estado === 'aprobada') {
+          cardClass = 'card-aprobada';
+          badgeClass = 'status-aprobada';
+          estadoTexto = `Recibida (+${ev.horasAsignadas} hrs)`;
+        } else if (ev.estado === 'rechazada') {
+          cardClass = 'card-rechazada';
+          badgeClass = 'status-rechazada';
+          estadoTexto = 'Foto No Válida - Subir otra';
+        }
+
+        return `
+          <article class="post-card ${cardClass} bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col sm:flex-row gap-4">
+            <img src="${ev.foto}" alt="Evidencia" class="w-full sm:w-36 h-36 object-cover rounded-lg border border-gray-200 shrink-0">
+            <div class="flex-1 flex flex-col justify-between">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-gray-700">📅 Fecha: ${ev.fecha}</span>
+                  <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badgeClass}">${estadoTexto}</span>
+                </div>
+                <p class="text-sm text-gray-700 mt-2">${ev.descripcion || 'Sin descripción adicional.'}</p>
+                ${ev.observaciones ? `
+                  <div class="mt-2 p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs">
+                    <span class="font-bold text-gray-800">Observaciones del Asesor (${ev.evaluadoPor || 'Administración'}):</span>
+                    <p class="text-gray-600 mt-0.5">${ev.observaciones}</p>
+                  </div>
+                ` : ''}
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // PUBLICAR NUEVA EVIDENCIA
+    document.getElementById('evidenciaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btnSubirEvidencia');
+      btn.disabled = true;
+      btn.textContent = 'Optimizando y subiendo foto...';
+
+      try {
+        const fecha = document.getElementById('fechaEvidencia').value;
+        const descripcion = document.getElementById('descripcionEvidencia').value.trim();
+        const fotoFile = document.getElementById('fotoEvidencia').files[0];
+
+        const fotoUrl = await subirFotoImgBB(fotoFile);
+
+        const db = await obtenerDBNube();
+        db.evidencias.push({
+          id: 'ev_' + Date.now().toString(36),
+          alumnoId: alumnoActual.id,
+          fecha,
+          descripcion,
+          foto: fotoUrl,
+          estado: 'pendiente',
+          horasAsignadas: 0,
+          observaciones: '',
+          evaluadoPor: '',
+          timestamp: Date.now()
+        });
+
+        await guardarDBNube(db);
+        document.getElementById('evidenciaForm').reset();
+        document.getElementById('fechaEvidencia').valueAsDate = new Date();
+        renderizarEvidenciasYHoras(db);
+        mostrarToast('✓ Evidencia comprimida y guardada correctamente.');
+      } catch (err) {
+        console.error(err);
+        mostrarToast('❌ Error al subir evidencia. Revisa tu conexión.');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Publicar Evidencia';
+      }
+    });
+
+    setInterval(() => {
+      if (alumnoActual) cargarInterfazAlumno();
+    }, 20000);
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      const savedId = localStorage.getItem(STORAGE_KEY_ALUMNO);
+      if (savedId) {
+        alumnoActual = { id: savedId };
+        await cargarInterfazAlumno();
+      }
+    });
+  </script>
+</body>
+</html>
